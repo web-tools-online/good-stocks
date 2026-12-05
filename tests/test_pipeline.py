@@ -1,5 +1,6 @@
 """End-to-end: universe.json + raw shard files -> SQLite -> exported site (no network)."""
 
+import datetime as dt
 import gzip
 import json
 import sqlite3
@@ -10,6 +11,11 @@ import pytest
 from stockdb import export, fx, pipeline
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Relative to today: the export hides rows older than config.MAX_STALE_DAYS.
+TODAY = dt.date.today()
+FETCHED_AT = f"{TODAY.isoformat()}T04:00:00Z"
+FX_DATE = (TODAY - dt.timedelta(days=1)).isoformat()
 
 
 def _series(revenue, net_income, last_year=2025):
@@ -30,13 +36,13 @@ def _series(revenue, net_income, last_year=2025):
 def _record(symbol, market, name, country, currency="USD", quote_type="EQUITY", exchange=None,
             series=None, stats=None, status="ok"):
     if status != "ok":
-        return {"symbol": symbol, "market": market, "fetched_at": "2026-10-10T04:00:00Z",
+        return {"symbol": symbol, "market": market, "fetched_at": FETCHED_AT,
                 "status": status, "error": "boom"}
     base_stats = {"price": 100.0, "market_cap": 5e10, "pe_ttm": 20.0, "avg_volume": 1e6, "roe": 0.25,
                   "debt_to_equity_pct": 30.0, "revenue_growth_q": 0.1, "peg_5y": 1.2}
     base_stats.update(stats or {})
     return {
-        "symbol": symbol, "market": market, "fetched_at": "2026-10-10T04:00:00Z", "status": "ok",
+        "symbol": symbol, "market": market, "fetched_at": FETCHED_AT, "status": "ok",
         "profile": {"name": name, "sector": "Technology", "industry": "Software", "country": country,
                     "exchange": exchange, "exchange_name": exchange, "currency": currency,
                     "financial_currency": currency, "quote_type": quote_type},
@@ -47,7 +53,7 @@ def _record(symbol, market, name, country, currency="USD", quote_type="EQUITY", 
 
 @pytest.fixture
 def workdir(tmp_path, monkeypatch):
-    monkeypatch.setattr(fx, "fetch_ecb", lambda: ("2026-10-09", {"USD": 1.0, "EUR": 1.1, "CZK": 0.045}))
+    monkeypatch.setattr(fx, "fetch_ecb", lambda: (FX_DATE, {"USD": 1.0, "EUR": 1.1, "CZK": 0.045}))
     listings = [
         {"symbol": "GOOD", "market": "US", "name": "Good Corp", "exchange_name": "NASDAQ"},
         {"symbol": "ETFX", "market": "US", "name": "Some ETF", "exchange_name": "NYSE Arca"},
@@ -64,7 +70,7 @@ def workdir(tmp_path, monkeypatch):
     ]
     for i, l in enumerate(listings):
         l.update(skip=False, shard=i % 2)
-    universe = {"generated": "2026-10-10T03:00:00Z", "limit": 0, "shards": 2,
+    universe = {"generated": f"{TODAY.isoformat()}T03:00:00Z", "limit": 0, "shards": 2,
                 "market_counts": {"US": 4, "EU": 5, "CZ": 3}, "listings": listings}
     (tmp_path / "universe.json").write_text(json.dumps(universe))
     records = [
