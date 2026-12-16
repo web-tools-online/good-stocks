@@ -1,5 +1,6 @@
 """End-to-end: universe.json + raw shard files -> SQLite -> exported site (no network)."""
 
+import datetime as dt
 import gzip
 import json
 import sqlite3
@@ -10,6 +11,8 @@ import pytest
 from stockdb import export, fx, pipeline
 
 ROOT = Path(__file__).resolve().parents[1]
+# Recent, so export's staleness cutoff (config.MAX_STALE_DAYS) never drops the fixtures.
+FETCHED_AT = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m-%dT04:00:00Z")
 
 
 def _series(revenue, net_income, last_year=2025):
@@ -30,13 +33,13 @@ def _series(revenue, net_income, last_year=2025):
 def _record(symbol, market, name, country, currency="USD", quote_type="EQUITY", exchange=None,
             series=None, stats=None, status="ok"):
     if status != "ok":
-        return {"symbol": symbol, "market": market, "fetched_at": "2026-10-10T04:00:00Z",
+        return {"symbol": symbol, "market": market, "fetched_at": FETCHED_AT,
                 "status": status, "error": "boom"}
     base_stats = {"price": 100.0, "market_cap": 5e10, "pe_ttm": 20.0, "avg_volume": 1e6, "roe": 0.25,
                   "debt_to_equity_pct": 30.0, "revenue_growth_q": 0.1, "peg_5y": 1.2}
     base_stats.update(stats or {})
     return {
-        "symbol": symbol, "market": market, "fetched_at": "2026-10-10T04:00:00Z", "status": "ok",
+        "symbol": symbol, "market": market, "fetched_at": FETCHED_AT, "status": "ok",
         "profile": {"name": name, "sector": "Technology", "industry": "Software", "country": country,
                     "exchange": exchange, "exchange_name": exchange, "currency": currency,
                     "financial_currency": currency, "quote_type": quote_type},
