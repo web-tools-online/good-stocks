@@ -29,6 +29,9 @@ QUOTE_SUMMARY_MODULES = "price,summaryDetail,financialData,defaultKeyStatistics,
 # Yahoo timeseries key -> canonical item name stored in the database.
 TIMESERIES_ITEMS = {
     "TotalRevenue": "revenue",
+    # Since December 2026 Yahoo returns TotalRevenue empty; OperatingRevenue carries the same
+    # figure. Used as revenue for a period only when TotalRevenue is missing (see parse_timeseries).
+    "OperatingRevenue": "operating_revenue",
     "NetIncome": "net_income",
     "NetIncomeCommonStockholders": "net_income_common",
     "DilutedEPS": "eps_diluted",
@@ -64,12 +67,12 @@ F_SCORE_KEYS = ["TotalAssets", "CurrentAssets", "CurrentLiabilities", "LongTermD
                 "CostOfRevenue", "OrdinarySharesNumber", "DilutedAverageShares"]
 TIMESERIES_REQUEST = {
     # prefix -> (period code stored in the DB, keys)
-    "annual": ("A", ["TotalRevenue", "NetIncome", "NetIncomeCommonStockholders", "DilutedEPS",
+    "annual": ("A", ["TotalRevenue", "OperatingRevenue", "NetIncome", "NetIncomeCommonStockholders", "DilutedEPS",
                      "FreeCashFlow", "OperatingCashFlow", "CapitalExpenditure",
                      "StockholdersEquity", "TotalDebt", "CashDividendsPaid", "CommonStockDividendPaid",
                      "OperatingIncome", "EBIT", *EV_KEYS, *F_SCORE_KEYS]),
-    "quarterly": ("Q", ["TotalRevenue", "NetIncome", "StockholdersEquity", "TotalDebt", *EV_KEYS]),
-    "trailing": ("T", ["TotalRevenue", "NetIncome", "NetIncomeCommonStockholders",
+    "quarterly": ("Q", ["TotalRevenue", "OperatingRevenue", "NetIncome", "StockholdersEquity", "TotalDebt", *EV_KEYS]),
+    "trailing": ("T", ["TotalRevenue", "OperatingRevenue", "NetIncome", "NetIncomeCommonStockholders",
                        "FreeCashFlow", "OperatingCashFlow", "CapitalExpenditure",
                        "CashDividendsPaid", "CommonStockDividendPaid", "OperatingIncome", "EBIT"]),
 }
@@ -187,9 +190,13 @@ def parse_timeseries(payload: dict) -> tuple[list[list], float | None, str | Non
                     date = p.get("asOfDate")
                     if value is not None and date:
                         rows.append([code, item, date, value])
-                        if item == "revenue" and not currency:
+                        if item in ("revenue", "operating_revenue") and not currency:
                             currency = _str(p.get("currencyCode"))
                 break
+    # Operating revenue stands in for total revenue in periods where Yahoo gives no total.
+    has_revenue = {r[0] for r in rows if r[1] == "revenue"}
+    rows = [r if r[1] != "operating_revenue" else [r[0], "revenue", r[2], r[3]]
+            for r in rows if r[1] != "operating_revenue" or r[0] not in has_revenue]
     return rows, peg, currency
 
 
