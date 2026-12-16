@@ -106,3 +106,20 @@ def test_parse_chart_skips_missing_days():
                                      "indicators": {"quote": [{"close": [10.5, None, 11.0, 0]}]}}]}}
     assert parse_chart(payload) == [10.5, 11.0]
     assert parse_chart({"chart": {"result": None, "error": {"code": "Not Found"}}}) == []
+
+
+def _ts(key, *points):
+    return {"meta": {"type": [key]},
+            key: [{"asOfDate": d, "currencyCode": "EUR", "reportedValue": {"raw": v}} for d, v in points]}
+
+
+def test_operating_revenue_stands_in_for_missing_total_revenue():
+    rows, _, currency = parse_timeseries({"timeseries": {"result": [
+        _ts("annualTotalRevenue"),  # Yahoo returns it empty
+        _ts("annualOperatingRevenue", ("2025-12-31", 36.8e9)),
+        _ts("quarterlyTotalRevenue", ("2026-09-30", 10.3e9)),
+        _ts("quarterlyOperatingRevenue", ("2026-09-30", 10.2e9)),
+    ]}})
+    assert ["A", "revenue", "2025-12-31", 36.8e9] in rows
+    assert ["Q", "revenue", "2026-09-30", 10.3e9] in rows  # total revenue wins when present
+    assert len(rows) == 2 and currency == "EUR"
