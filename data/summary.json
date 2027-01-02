@@ -1,17 +1,17 @@
 {
-  "generated": "2026-12-26T11:39:49Z",
-  "stocks": 9357,
+  "generated": "2027-01-02T12:11:47Z",
+  "stocks": 9359,
   "by_market": {
-    "US": 5553,
-    "EU": 3751,
-    "CZ": 53
+    "US": 5547,
+    "EU": 3763,
+    "CZ": 49
   },
   "last_run": {
-    "id": 16,
-    "finished": "2026-12-26T11:39:49Z",
-    "universe_size": 24081,
-    "fetched_ok": 20936,
-    "fetched_failed": 0,
+    "id": 17,
+    "finished": "2027-01-02T12:11:47Z",
+    "universe_size": 23916,
+    "fetched_ok": 20796,
+    "fetched_failed": 2,
     "notes": null
   }
 }
